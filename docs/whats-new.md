@@ -65,6 +65,14 @@
   three quarters, where it used to cover 90 % and more, and a slow stroke covers the same as a fast one (issue #4045).
   New photos (and Reset) get it; photos you already edited keep their brushes until Photo ▸ Update to Current Process.
 
+## 2026-12-01
+
+### A new preset no longer takes another preset's place
+- Create Preset could give a new preset the id of one already in the list once a preset had been deleted. The two
+  then acted as one, and the second was lost when the library was opened again. A new preset now always gets an id
+  of its own, and a library whose preset file already holds two presets with one id keeps both when it opens, the
+  second under a new id (#4903).
+
 ## 2026-10-31
 
 ### Filter for unrated photos
@@ -158,6 +166,14 @@
   is offline keep theirs until Build Smart Previews runs with it online. Exports and 1:1 views of photos you have already
   edited change along such edges and in fine detail. Even areas change by about 0.5 ΔE on average (their noise grain is
   rendered slightly differently), with no shift in colour.
+
+### Synchronize Folder finds new photos in folders beside the catalog
+- When a library was made inside a folder of photos (the catalog files next to folders such as `misc/` or `2026/`),
+  Synchronize Folder on one of those folders said the library was up to date however many photos had been added: the
+  scan never looked inside the library's folder, only at the photos already imported from it. It now walks those
+  folders like any other, and so do importing a folder and browsing it in Local. LightCraft's own folders there
+  (`thumbs/`, `Originals/`, `Smart Previews/`, `Profiles/`, `Interop/`, `denoise/`) are still never read as photos,
+  nor is the library reached through a link to it.
 
 ### Flatpak updates
 - Help ▸ Check for Updates can now reach the release service and update standalone Flatpak bundles.
@@ -257,6 +273,13 @@
 - A raw that would have more than 0.2 % of its photosites replaced is left unchanged: such a photo doesn't look like
   hot pixels on a sensor. Stars and other points of light that are kept don't count, so a dense star field still
   loses its hot pixels. Settings ▸ Performance ▸ Hot pixel limit sets the share (0.05 % to 1 %).
+- Raws you haven't edited that were imported before the box existed no longer count as edited (issue #4255): they
+  lose the edited badge in the grid and filmstrip, the Edited filter and smart albums with a Has Edits rule leave
+  them out, leaving one no longer saves an automatic version, and lens data read later (Reload from Disk, a lens
+  database update) turns their lens correction on, as for other unedited raws. The box doesn't count either way:
+  switching only Remove Hot Pixels on or off isn't an edit, unless the raw has a recorded import look (a default
+  preset records one only when it changes the settings, so a raw imported with a preset that leaves the camera
+  defaults has none).
 
 ### Raising Exposure keeps raw highlights (process 5)
 - Raising Exposure on a raw no longer turns the brightest tones the sensor recorded white (issue #1632). The tone
