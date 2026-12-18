@@ -276,7 +276,7 @@ fn numbers(v: Option<&Value>) -> Option<Vec<f64>> {
 
 /// A width × height lock stored as hundredths. Rejects non-finite, non-positive and
 /// extreme (beyond 20:1) shapes, which would give an empty or unusable crop.
-fn aspect_tuple(c: &str, x: f64, y: f64) -> Result<(u32, u32)> {
+pub(crate) fn aspect_tuple(c: &str, x: f64, y: f64) -> Result<(u32, u32)> {
     let ratio = x / y;
     if !(x.is_finite()
         && y.is_finite()
@@ -291,6 +291,10 @@ fn aspect_tuple(c: &str, x: f64, y: f64) -> Result<(u32, u32)> {
     let (a, b) = (to(x), to(y));
     if a < 1.0 || b < 1.0 || a > f64::from(u32::MAX) || b > f64::from(u32::MAX) {
         return Err(bad(c, "aspect numbers are out of range"));
+    }
+    // what is stored is the rounded pair: `[0.0149, 0.297]` is 1:19.9 as given, but 1:30 once it is `(1, 30)`
+    if !(1.0 / lightcraft_geom::MAX_RATIO..=lightcraft_geom::MAX_RATIO).contains(&(a / b)) {
+        return Err(bad(c, "aspect needs two positive numbers with a ratio between 1:20 and 20:1"));
     }
     Ok((a as u32, b as u32))
 }
@@ -517,7 +521,7 @@ pub fn specs() -> Vec<CommandSpec> {
         }),
         cmd!("develop.merge", "Apply Settings JSON", [], None, "{settings: partial DevelopSettings JSON, label?}", has_active, |s, p| {
             let partial = p.get("settings").cloned().ok_or_else(|| bad("develop.merge", "missing settings"))?;
-            let label = str_param(p, "label").unwrap_or("Edit").to_string();
+            let label = edit_label(p, "develop.merge")?.to_string();
             let id = active(s, "develop.merge")?;
             let info = s.source_info(id);
             let before = s.develop_of(id).unwrap_or_default();
@@ -1830,7 +1834,8 @@ pub fn specs() -> Vec<CommandSpec> {
         cmd!("history.clear", "Clear History", [], None, "{} — keeps the current settings as the only step", has_active, |s, _| {
             let id = active(s, "history.clear")?;
             let d = s.develop_of(id).unwrap_or_default();
-            let history = vec![lightcraft_catalog::HistoryStep { label: "Cleared History".into(), settings: d }];
+            // the settings it keeps are where History starts again, kept below the edits after it as the Import step is (#4203)
+            let history = vec![lightcraft_catalog::HistoryStep { label: "Cleared History".into(), settings: d, start: true }];
             s.commit("Clear History", Op::Batch { ops: vec![Op::SetHistory { id, history }, Op::SetHistoryCursor { id, cursor: None }] })?;
             ok()
         }),
@@ -1872,7 +1877,7 @@ pub fn specs() -> Vec<CommandSpec> {
         }),
         // ---- interactions (slider drags, brush strokes)
         cmd!("develop.beginInteraction", "Begin Interaction", [], None, "{label} -> {interaction}", has_active, |s, p| {
-            s.begin_interaction(str_param(p, "label").unwrap_or("Edit"))?;
+            s.begin_interaction(edit_label(p, "develop.beginInteraction")?)?;
             Ok(json!({"interaction": s.interaction_serial()}))
         }),
         cmd!("develop.endInteraction", "End Interaction", [], None, "{interaction?: number}", always, |s, _| {
@@ -1899,6 +1904,16 @@ fn go_to_history_step(s: &mut Session, c: &str, id: PhotoId, i: usize) -> Result
         Op::Batch { ops: vec![Op::SetDevelop { id, settings: st.settings, label: label.clone(), edited }, Op::SetHistoryCursor { id, cursor }] },
     )?;
     ok()
+}
+
+/// The History label call `c` gives its edit: `label`, else `Edit`. `Import` is refused: History keeps it for the step
+/// a photo's first edit adds below it (#4203), which it adds only once and keeps past the History limit.
+fn edit_label<'a>(p: &'a Value, c: &str) -> Result<&'a str> {
+    let label = str_param(p, "label").unwrap_or("Edit");
+    if label == lightcraft_catalog::IMPORT_STEP {
+        return Err(bad(c, format!("`label` \"{label}\" names a photo's starting point in History: use another label")));
+    }
+    Ok(label)
 }
 
 fn has_history_before(s: &Session) -> std::result::Result<(), String> {
