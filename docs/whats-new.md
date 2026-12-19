@@ -2,6 +2,11 @@
 
 ## Unreleased
 
+### Automatic sources for spots near a photo's edge
+- A Clone, Heal or Remove spot placed near the edge of a photo, or a stroke brushed into an edge, could pick a source
+  that reached past the photo and left stripes. The automatic source now stays inside the photo where it can
+  (issue #5622). Spots already saved without a source look as they did.
+
 ### Saturated colours keep their depth with imported camera profiles (process 23)
 - A camera profile you import (a `.dcp` file) that brings its own tone curve now applies that curve to each colour
   channel instead of to brightness alone, the way the profile was made to be applied. Saturated colours under a
@@ -17,6 +22,14 @@
 - A black-and-white photo no longer changes with Color Mixer settings left over from when it was in colour.
 - A floating-point DNG that LightCraft writes stores its white level as a whole number, as the DNG format requires,
   so strict readers accept it.
+
+### One Enter Full Screen row in the macOS View menu
+- On macOS the View menu showed two "Enter Full Screen" rows: LightCraft's and the one macOS adds itself (not with
+  LightCraft in German). Now there is one, LightCraft's. It reads "Exit Full Screen" while the window is full screen
+  and uses the system's key, ⌃⌘F, instead of ⇧⌘F. Windows and Linux are unchanged (⇧Ctrl+F). (A `--memory` session
+  doesn't change the setting that switches macOS's row off, so on a Mac where LightCraft only ever ran that way,
+  macOS's row stays. When a launch argument or an installed profile keeps macOS's row on, LightCraft says so at
+  start.)
 
 ### Captions from a Lightroom catalog
 - A Lightroom catalog import now also reads captions from Lightroom's own IPTC table, so a photo whose cached XMP
@@ -80,6 +93,11 @@
 ### `library.groups` follows the grid in Recently Added and Recently Deleted
 - In Recently Added the command now returns import-date headings, as the grid shows, and in Recently Deleted it
   returns none (issue #5926).
+
+### Lens profile corrections for strongly distorting zooms
+- Raws from the Sony E PZ 18-105mm F4 G OSS between about 19 and 24 mm showed "No lens profile found" because the
+  barrel distortion could not be fitted closely enough. A strong distortion now accepts a slightly looser fit, and
+  raws remembered as having no profile are read again when a library opens (#4208).
 
 ### Canon RF 24–240mm lens profile corrections at 24 mm
 - A raw taken at 24 mm with the Canon RF24-240mm F4-6.3 IS USM could show "No lens profile found" even with the
@@ -150,9 +168,17 @@
 - Photo ▸ Convert Negative renders a scan of a film negative as a positive, with a Simple and an Advanced panel, film
   presets, film base and gray point selectors, and a choice of whether the measurement balances the scene to grey or keeps its colour. The conversion is part of the photo's edit, so it can be copied
   to the other frames of a roll, synced, saved in a preset and undone. See [Convert Negative](convert-negative.md).
+- Crop to Frame in the Convert Negative panel finds the exposed frame of the scan, crops to it (turned by up to 10°)
+  and measures the scan again in the same step. The Film holder method reads the holder, the sprocket holes and the
+  standard frame sizes of 35 mm and 120 film (the Film format choice states the format, or Auto detects it) and
+  declines when unsure; the Picture method reads the picture against the film base, for scans with no film structure
+  such as a flatbed scan of one frame. Auto tries the holder first.
 - Convert Negative acts on the selection: every selected frame that is not yet converted, shown and measured is converted and measured on its own scan, in one undo step, and the app says how many frames could not be measured. A frame already converted, shown and measured is left as it is.
 - Copy Settings, Sync and Create Preset list **Negative Measurement** apart from **Convert Negative**, both ticked by default. Pasting the conversion alone keeps each frame's own measurement and measures a frame that has none.
 - **Measure Selection as a Roll** measures the selected frames together and gives every frame that gave pixels that one measurement (`develop.negativeRoll`).
+- The Advanced panel adds Border (how much of each edge the measurement leaves out, measured again when you release the slider), Color Separation, highlight, shadow and mid-tone tints (Hue, Amount and, for highlights and shadows, Reach) and Highlight and Shadow Roll-off. Border is `develop.negative`'s `border`; the others are `negative.*` controls. All are part of the photo's edit, and at their defaults the picture does not change.
+- The catalog format is now version 24 (the new Convert Negative controls). Once this version has opened a library,
+  older versions refuse it, as with every format change.
 
 ### Close or group panels from their tool icons
 - Right-click Presets or a tool icon to close its panel or move it into the other panel's tab group.
@@ -433,6 +459,17 @@
 - With lens or perspective correction on, the White Balance Selector read the photo's colour at another spot than the
   one under the pointer: the correction moves pixels, and the click wasn't moved back with them. Near the edges of a
   strongly corrected photo that was often the colour next to the one you clicked. It now samples the pixel you click.
+
+### Rating and flagging from the right-click menu, and P / U in the Crop panel, follow the culling rules
+- In Compare and Survey, choosing Set Rating or Set Flag from a photo's right-click menu changed every selected
+  photo, and Set Color Label the active photo, which was not always the one you clicked. All three now change only the
+  photo you right-clicked, in the pane or tile and in the filmstrip: choosing one of them on a selected photo there
+  makes it the active one and keeps the selection (opening and closing the menu changes nothing), as the keys,
+  the bottom bar and the Info panel judge the active photo. The three rows now go the way the Photo menu's rows do,
+  so Auto Advance moves on after them, once, as it does after a key; in the grid they still change every selected
+  photo.
+- With the Crop panel open, P (Pick) and U (Unflag) skipped the culling rules in Detail: Auto Advance did
+  not move on. They now behave as with the panel closed. X still swaps the crop's aspect there.
 
 ### Lens profiles for compact cameras that name no lens
 - Raws from compact cameras that record no lens name, such as the Canon PowerShot G7 X or the Sony RX100 II, now get

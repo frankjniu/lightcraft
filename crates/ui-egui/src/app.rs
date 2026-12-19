@@ -145,6 +145,7 @@ impl LightcraftApp {
             drop_hover: vec![],
             drop_pending: vec![],
             copied: None,
+            clipboard_photo: None,
             pending_picks: vec![],
             opening_library: None,
             missing: Default::default(),
@@ -338,8 +339,10 @@ impl LightcraftApp {
         // (seen before and after each command, so a selection changed and changed back between two
         // UI passes still counts as changed)
         self.selection_changes();
+        self.check_face_editor();
         let mask = self.session.active_mask;
         let r = self.run_command(id, params);
+        self.check_face_editor();
         // A fixed perspective shortcut can leave Guided while its drawing tool is still open.
         if self.ui.tool == "guidedUpright"
             && (id == "geometry.upright" || id.starts_with("geometry.upright."))
@@ -356,6 +359,8 @@ impl LightcraftApp {
         // of the same frame (a script, queued shortcuts) sees it (Close Panel, B, Done = the column stays hidden)
         self.ui.note_right();
         self.selection_changes();
+        // A script can move to another photo and back before a single frame is drawn.
+        self.ui.scope_region = self.ui.scope_region.for_session(&self.session);
         self.end_stale_mask_preview();
         // after each command, not at the next frame: the next command of the same frame (a script) must not find
         // a way back left over from a loupe since left
@@ -383,6 +388,15 @@ impl LightcraftApp {
             self.selection_seen = (key, self.selection_seen.1.wrapping_add(1));
         }
         self.selection_seen.1
+    }
+
+    // Two commands between frames can remove a face and put an identical
+    // one in its slot. Observe each change while the editor owns focus.
+    fn check_face_editor(&mut self) {
+        if let Some(editor) = &mut self.ui.name_edit {
+            let photo = self.session.catalog.photo(lightcraft_catalog::PhotoId(editor.photo));
+            editor.check_target(photo.map(AsRef::as_ref));
+        }
     }
 
     /// The notices a command's result `r` carries for photos it left partly as they were (`after_command`).
@@ -978,6 +992,11 @@ impl LightcraftApp {
 
     /// A toast for an error the user has to read and act on (stays [`ERROR_TOAST_SECONDS`]).
     pub fn toast_error(&mut self, _ctx: &egui::Context, text: impl Into<String>) {
+        self.toast_error_now(text);
+    }
+
+    /// [`Self::toast_error`] for a caller without an egui context (a native menu command).
+    pub fn toast_error_now(&mut self, text: impl Into<String>) {
         let until = self.tick_now() + ERROR_TOAST_SECONDS;
         self.ui.toast = Some((text.into(), until, None));
     }

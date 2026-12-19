@@ -192,6 +192,19 @@ out as `Custom` values first, because a number merged into such a mode would oth
 reads it (the panel would show 5800 while the photo stayed at as shot); a partial that names a `mode` itself stays
 authoritative. Partials naming both fields mean the same as before.
 
+The desktop UI command `app.copyPhoto` sends the active edited photo to the clipboard
+as 8-bit sRGB pixels without file metadata. Set `longEdge`, `shortEdge`, `width`, `height`,
+`megapixels`, `percent` or the `resize` object as for `app.export`. With both width and height,
+`fit` can be `dimensions` (either orientation) or `widthHeight` (each edge bound separately).
+Omitted or null sizes default to a 2048-pixel long edge. Use `longEdge: 0` for full size.
+`dontEnlarge` defaults to true and applies to the default size too. The command also accepts
+`sharpen`, `sharpenAmount` and `watermark`. A `rights` object may override only the creator
+and copyright that a text watermark shows; other rights fields are rejected.
+The image must fit within 8 megapixels and 8192 pixels per side. The reply contains
+`status: "pending"`, `id`, `width` and `height`. Read `ui.inspect` → `clipboardPhoto` for
+`sent` (handed to the desktop host), `cancelled` or `failed` with `error`. The headless
+host uses its own in-memory clipboard. Browser builds refuse this command.
+
 With a photo open in Detail and the Masking panel visible, `view.maskEffects` toggles
 its mask adjustments for preview.
 Pass `{"show": false}` to see the global edits alone or `{"show": true}` to restore the
@@ -239,12 +252,26 @@ With several photos selected, the Info panel's Show Metadata For is `view.infoSe
 shows the values the selected photos share, leaves each text field and GPS where they differ empty with a Mixed hint,
 and shows Mixed as the Copyright Status when the statuses differ.
 
-The second display accepts `view.secondWindow {show?, mode?, id?}`. With no arguments it
-toggles the window. Choosing a mode opens it unless `show` is false. In `normal` it follows
-the active photo. In `live` a hovered or focused grid or filmstrip thumbnail takes precedence.
-In `locked` it holds the current selection's active photo or the given photo `id` until
-another mode or reference is chosen. Changing libraries clears the lock. The command and
-`ui.inspect.secondWindow` report `{show, mode, id}` with the target photo or null.
+Choose an independent view on a second display with `view.secondWindow {view?, mode?, id?, show?}`.
+The views are `loupe`, `grid`, `compare` and `survey`. Choosing a view or mode opens the window
+unless `show` is false. With no arguments the window toggles. The two windows share the selection,
+filters and sort order. In an embedded second window, including headless mode, activate
+`secondPhoto:<id>` to select a grid photo or make a compared or surveyed photo active.
+A queued tile click is canceled if another library opens before activation, even when it reuses
+the photo id. A separate native window handles its own pointer input. Its tiles are absent
+from `ui.widgets`. Use `library.select` to change the shared selection.
+
+The second comparison keeps its left and right photos as you switch between them.
+When the main window is in Compare, activating a tile puts that photo on screen.
+Compare and Survey keep the other photos selected (`compare.set` with `keepSelection: true`).
+Grid replaces the selection with the new pair, like the main filmstrip.
+Tab and Shift+Tab scroll through the second grid without changing the selection.
+
+A mode by itself selects Loupe. In `normal` it follows the active photo. In `live` a hovered or
+focused grid or filmstrip thumbnail takes precedence. In `locked` it holds the current selection's
+active photo or the given photo `id` until another mode or reference is chosen. Switching views
+keeps the Loupe mode. Changing libraries clears the lock. The command and `ui.inspect.secondWindow`
+report `{show, view, mode, id}` with the Loupe target photo or null.
 
 The interface theme is `view.appearance {mode?: "auto" | "light" | "dark"}` (no mode: the next one,
 Auto → Light → Dark → Auto, like the top bar's `icon:appearance` button) and `view.theme {theme:
@@ -380,6 +407,26 @@ empty) and `button:dialogCancel`. With `"alwaysMerge"` (`ui.set {"settings": {"l
 or Settings ▸ General `dropdown:settingsLightroomImport`, then `settingsLightroomImport:ask|alwaysMerge`), or in a session in memory, it imports into the open
 library without asking.
 
+### Measuring part of a photo
+
+`photo.vectorscope` and `photo.waveform` accept `area: [left, top, right, bottom]` in fractions of
+the edited photo's width and height, measured from its top left after cropping. Both intervals
+must increase and stay in the range 0 to 1. For example, `{"area":[0.25,0.25,0.75,0.75]}`
+measures the centre quarter of the picture. Counts include pixels touched by the rectangle.
+The result echoes the rectangle as `area` when one was given, and its counts (`total`, `peak`, `columns`
+and the cells) are of that rectangle only. `at` still takes photo coordinates. A point outside the
+rectangle returns `null`.
+
+The same `area` on `view.vectorscope` or `view.waveform` sets the shared rectangle on the active
+photo. Omit it to keep the current measurement or use `area: null` for the whole photo.
+Changing photos or libraries clears the selection, even between commands queued in the same frame.
+Changes that reshape the image, such as a crop or disabling a perspective correction, also clear it.
+While a new measurement is pending, the marker follows the area and pixel columns of the displayed plot.
+In the Edit panel choose **Select Area…** (`selectArea: true`)
+to drag on a single photo or enter the four edges as percentages. **Done** closes the controls
+and keeps the measurement live during edits. **Whole Photo** clears it. Pixel Values continues
+to read anywhere on the photo.
+
 ## External controllers
 
 External apps can use this channel to send commands and poll the running desktop app for feedback
@@ -512,7 +559,10 @@ one pixel.
 
   `tour.jsonl` holds one request per line (`#` comments allowed), e.g.
   `{"method": "ui.set", "params": {"view": "detail", "right": "edit", "openSections": ["optics"]}}`
-  then `{"method": "ui.screenshot"}`. Replies are printed to stdout. A failed request
+  then `{"method": "ui.screenshot"}`. The Masking panel's groups of sliders open the same way:
+  `"maskOpenGroups": ["maskLight", "maskColor", "maskEffectsGroup", "maskDetail"]` (Light alone is open at first;
+  the tiles of a new mask open with `ui.clickWidget` on `button:maskNewToggle`, and the overlay settings with
+  `ui.clickWidget` on `button:maskOverlayOptions`). Replies are printed to stdout. A failed request
   (`"ok": false`) does not stop the script — the remaining lines and the final screenshot still
   run — but the exit status is non-zero when any request failed, as with `run --keep-going`, so
   CI and nightly runs can judge a snapshot by its exit status. A `ui.screenshot` without
